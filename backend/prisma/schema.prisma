@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   Int                    @id @default(autoincrement())
+  email                String                 @unique
+  name                 String?
+  password             String?
+  refreshToken         String?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  report               Reports[]
+  federatedCredentials FederatedCredentials[]
+  reservations         Reservation[]
+}
+
+model FederatedCredentials {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  issuer       String
+  providerId   String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([issuer, providerId])
+}
+
+model Doctor {
+  id           Int     @id @default(autoincrement())
+  name         String
+  email        String  @unique
+  password     String
+  refreshToken String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  timeSlots    TimeSlots[]
+  specialityId Int
+  speciality   Speciality     @relation(fields: [specialityId], references: [id])
+  reportStatus ReportStatus[]
+}
+
+model TimeSlots {
+  id            Int           @id @default(autoincrement())
+  availableFrom DateTime
+  availableTo   DateTime
+  capacity      Int
+  doctorId      Int
+  doctor        Doctor        @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  reservations  Reservation[]
+}
+
+model Reservation {
+  id       Int       @id @default(autoincrement())
+  userId   Int
+  slotId   Int
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timeSlot TimeSlots @relation(fields: [slotId], references: [id], onDelete: Cascade)
+}
+
+model Reports {
+  id           Int            @id @default(autoincrement())
+  status       status         @default(pending)
+  userId       Int
+  imageLink    String
+  user         User           @relation(fields: [userId], references: [id])
+  reportStatus ReportStatus[]
+}
+
+model Appointment {
+  id                     Int      @id @default(autoincrement())
+  appointmentAt          DateTime
+  appointmentDescription String?
+  // status String @default("pending")
+  doctorId               Int
+  UserId                 Int
+}
+
+model ReportStatus {
+  id       Int     @id @default(autoincrement())
+  status   String
+  doctorId Int
+  reportId Int
+  doctor   Doctor  @relation(fields: [doctorId], references: [id],onDelete: Cascade) 
+  report   Reports @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, reportId])
+}
+
+model Speciality {
+  id      Int      @id @default(autoincrement())
+  tags    String   @unique
+  doctors Doctor[]
+}
+
+enum status {
+  pending
+  reviewed
+}
